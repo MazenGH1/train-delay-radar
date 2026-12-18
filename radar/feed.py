@@ -1,5 +1,6 @@
 """Decode one full feed. Preserve early arrivals and distinguish absent delays from zero."""
 
+from collections import Counter
 from datetime import datetime
 from typing import NamedTuple
 
@@ -21,7 +22,11 @@ class Batch(NamedTuple):
     timestamp: int
     rows: list[Arrival]
     errors: list[dict]
-    skipped: int
+    skip_reasons: dict[str, int]
+
+    @property
+    def skipped(self) -> int:
+        return sum(self.skip_reasons.values())
 
 
 def decode(raw: bytes, received: int) -> Batch:
@@ -34,7 +39,7 @@ def decode(raw: bytes, received: int) -> Batch:
     ):
         raise ValueError("Invalid snapshot header or future timestamp")
     rows, errors, seen = [], [], set()
-    skipped = 0
+    skips: Counter[str] = Counter()
     for index, entity in enumerate(feed.entity):
         update = entity.trip_update
         trip = update.trip
@@ -44,7 +49,7 @@ def decode(raw: bytes, received: int) -> Batch:
             seen.add(entity.id)
             datetime.strptime(trip.start_date, "%Y%m%d")
             if trip.schedule_relationship == gtfs.TripDescriptor.CANCELED:
-                skipped += 1
+                skips["cancelled_trip"] += 1
                 continue
             # SNCF embeds the route in trip_id when route_id is absent.
             line = trip.route_id or (
@@ -54,10 +59,22 @@ def decode(raw: bytes, received: int) -> Batch:
             )
             for pos, stop in enumerate(update.stop_time_update):
                 a = stop.arrival
-                if stop.schedule_relationship or not (
-                    a.HasField("delay") and a.HasField("time")
-                ):
-                    skipped += 1
+                if stop.schedule_relationship:
+                    skips[
+                        "skipped_stop"
+                        if stop.schedule_relationship == 1
+                        else "other_relationship"
+                    ] += 1
+                    continue
+                if not (a.HasField("delay") and a.HasField("time")):
+                    if (
+                        not pos
+                        and stop.HasField("departure")
+                        and not stop.HasField("arrival")
+                    ):
+                        skips["first_departure_only"] += 1
+                    else:
+                        skips["missing_arrival_data"] += 1
                     continue
                 try:
                     if abs(a.time - ts) > 172800:
@@ -79,4 +96,4 @@ def decode(raw: bytes, received: int) -> Batch:
                     )
         except ValueError as exc:
             errors.append({"entity": index, "reason": str(exc)[:300]})
-    return Batch(ts, rows, errors, skipped)
+    return Batch(ts, rows, errors, dict(skips))

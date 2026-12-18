@@ -56,6 +56,58 @@ Look for both Client and Server in Docker version output. Wait for the first pol
 
 Each group counts a train once using its latest qualifying arrival. Mean delay is signed seconds, so early trains reduce the mean. A late share of 0.25 means one in four trains exceeded 300 seconds. Windows exclude future arrivals. Skips include cancellations and stops missing an explicit arrival time or delay. These are recent SNCF estimates, not confirmed punctuality statistics. A cancellation or disappearance can leave a prior estimate in the window until it expires. Line IDs use the feed route or a provisional identifier extracted from SNCF trip IDs. Static joins and station normalization come later.
 
+## Verify recovery in PowerShell
+
+Wait for a healthy batch and zero lag. CURRENT-OFFSET is the next message the
+consumer expects. The following commands briefly interrupt only the local broker.
+
+```powershell
+Invoke-RestMethod http://localhost:8000/health
+docker compose exec broker rpk group describe radar-storage-v1
+docker compose stop broker
+docker compose start broker
+docker compose exec broker rpk group describe radar-storage-v1
+# After the next two-minute poll
+docker compose logs radar | Select-String processed_offset
+docker compose exec broker rpk group describe radar-storage-v1
+Invoke-RestMethod http://localhost:8000/health
+```
+
+The first processed offset after restart should equal the previous committed
+position. Check for gaps and repeats and confirm lag returns to zero. To compare
+the broker payloads with the raw files, use a start offset and an exclusive end.
+For example, to check offsets 0 and 1 while both are still retained, run
+`Get-Content tests/check_archive.py -Raw | docker compose exec -T radar python - 0 2`.
+This reader does not commit offsets. A short restart between polls tests
+recovery of accepted messages. A long outage can still lose new snapshots
+if publishing times out. Storage and offset commits are separate operations,
+so replay after a crash is possible.
+
+### Local test on December 18, 2026
+
+With Redpanda v25.2.9, the first stop/start preserved committed position 1.
+The next message at offset 1 contained the same cached bytes as offset 0.
+Both mapped to one Parquet file. The scheduler now waits for any remaining
+cache interval once at startup and fetches on each scheduled tick.
+
+After rebuilding the app, we stopped the broker with position 2 committed
+and offset 2 waiting in the topic. The group temporarily showed one pending
+message during reassignment. It recovered without manual intervention,
+processed offset 2 and committed 3 with zero lag. The stored bytes matched
+the broker payload and the health endpoint returned HTTP 200. This tests
+a single-node stop/start with its persistent volume intact.
+
+## What counts as skipped?
+
+The health endpoint includes skip_reasons. In the December 18 sample with
+checksum prefix a26dc385, 1,667 first updates had departures only, 87 stops
+were explicitly skipped and 32 trips were cancelled. These 1,786 expected
+exclusions account for 99.67% of the 1,792 skips. Six later stops (0.33%)
+had departures without arrival data. Review these as incomplete for arrival
+analytics. They are not necessarily invalid messages. A first update is
+not guaranteed to be the scheduled origin. A cancellation counts once per
+trip, other exclusions once per stop. These percentages describe one snapshot.
+
 ## Data attribution
 
 [Horaires SNCF, SNCF Voyageurs](https://transport.data.gouv.fr/datasets/horaires-sncf) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and the portal's specific conditions. tests/fixtures/sncf.pb contains the first five entities of the December 18, 2026 Trip Updates feed, reserialized with its header. The sample and derived database are offered under ODbL 1.0.

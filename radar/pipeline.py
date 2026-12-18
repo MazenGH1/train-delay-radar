@@ -56,6 +56,7 @@ def process(
         "arrivals": len(batch.rows) if batch else 0,
         "failed": len(errors),
         "skipped": batch.skipped if batch else 0,
+        "skip_reasons": batch.skip_reasons if batch else {},
         "sha256": digest,
     }
     atomic(root / "health.json", json.dumps(status).encode())
@@ -86,6 +87,16 @@ def consume(
                 lambda b, timestamp=received: publish(producer, DLQ, b, timestamp),
             )
             consumer.commit(message=msg, asynchronous=False)
+            print(
+                json.dumps(
+                    {
+                        "partition": msg.partition(),
+                        "processed_offset": msg.offset(),
+                        "next_offset": msg.offset() + 1,
+                    }
+                ),
+                flush=True,
+            )
             if once:
                 return
     finally:

@@ -41,9 +41,19 @@ class Health(BaseHTTPRequestHandler):
         pass
 
 
+def initial_delay() -> float:
+    """Respect the previous download when starting a new scheduler."""
+    cache = ROOT / "latest.pb"
+    if not cache.exists():
+        return 0
+    return max(0, min(INTERVAL, cache.stat().st_mtime + INTERVAL - time.time()))
+
+
 def poll(producer: Producer | None = None) -> None:
     cache = ROOT / "latest.pb"
-    if cache.exists() and time.time() - cache.stat().st_mtime < INTERVAL:
+    # The scheduler already spaces requests by start time. Checking file age
+    # again would count download time twice and skip every other poll.
+    if producer is None and initial_delay():
         body = cache.read_bytes()
         received = int(cache.stat().st_mtime)
     else:
@@ -92,7 +102,11 @@ def run() -> None:
     scheduler = BackgroundScheduler(timezone="Europe/Paris")
     now = datetime.now(UTC)
     scheduler.add_job(
-        poll, "interval", seconds=INTERVAL, args=[producer], next_run_time=now
+        poll,
+        "interval",
+        seconds=INTERVAL,
+        args=[producer],
+        next_run_time=now + timedelta(seconds=initial_delay()),
     )
     scheduler.add_job(reference, "interval", days=1, args=[ROOT], next_run_time=now)
     scheduler.add_job(
