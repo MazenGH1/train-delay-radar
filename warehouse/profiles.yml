@@ -1,0 +1,10 @@
+radar:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('RADAR_DB') }}"
+      threads: 2
+      settings:
+        threads: 2
+        TimeZone: UTC

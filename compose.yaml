@@ -31,5 +31,14 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - ./data:/app/data
+  warehouse:
+    build:
+      context: .
+      dockerfile: Dockerfile.warehouse
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      radar:
+        condition: service_started
 volumes:
   broker-data:

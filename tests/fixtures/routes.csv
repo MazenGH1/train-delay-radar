@@ -1,0 +1,5 @@
+route_id,agency_id,route_short_name,route_long_name,route_desc,route_type,route_url,route_color,route_text_color
+FR:Line::1742229F-2537-44C3-AECF-56329802E847:,1187,333B,Paris - IDF - Nancy,,2,,,
+FR:Line::3418b67d-a81f-4dde-b3b0-60cc96ed86f4:,1187,180A,Bordeaux - Marseille,,2,,,
+FR:Line::4FA25873-A63A-4A2D-B62F-EF950E45D8A9:,1187,071B,Lux/Alsace/Loraine - LR,,2,,,
+FR:Line::B51875E3-EFE6-4B17-ABCB-659C9BC47E5D:,1187,651A,Paris - Francfort Route Sud,,2,,,

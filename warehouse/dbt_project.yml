@@ -1,0 +1,11 @@
+name: radar
+version: '1.0'
+profile: radar
+models:
+  radar:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: table
+    marts:
+      +materialized: table

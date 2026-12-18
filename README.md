@@ -1,6 +1,65 @@
 # Train Delay Radar
 
-Milestone A collects SNCF train updates and computes rolling delay estimates. The warehouse, dashboard and model are future milestones.
+Train Delay Radar collects French train updates, archives the original feeds and builds a local DuckDB warehouse with dbt. The dashboard and prediction model are future milestones.
+
+## Warehouse quick start
+
+In PowerShell from the project folder, start Docker Desktop and run the following. On a new installation, allow the first timetable and live snapshot to arrive. Look for `Published data/radar.duckdb` in the logs.
+
+```powershell
+docker compose up --build -d
+docker compose logs --tail 10 warehouse
+docker compose exec warehouse python -m warehouse preview
+```
+
+The preview shows ten recent estimates with station names, route labels, Paris local times and signed delays in seconds. A value of 600 means ten minutes late. The warehouse refreshes ten minutes after each successful build. Feed collection runs independently every two minutes.
+
+| Command | Purpose |
+|---|---|
+| `make dbt` | Rebuild and test immediately |
+| `make preview` | Display sample rows and naming coverage |
+| `make verify` | Run dbt twice on frozen data and compare every mart |
+| `make test` | Run ingestion tests and an offline warehouse integration test |
+| `make lint` | Check Python for both services |
+
+The equivalent verification command without Make is `docker compose run --rm --no-deps warehouse python -m warehouse verify`. It can run while the services are active. A file lock serializes publishers. Each build uses a private database and replaces the published file only after dbt succeeds. Reopen any long-lived read connection to see a new snapshot.
+
+### From raw messages to SQL
+
+1. Python unpacks the Parquet envelopes. It caches decoded live snapshots by checksum under data/decoded-v1. The newest timetable provides reference names. dbt runs in an isolated environment because its Protobuf dependency differs from the feed reader.
+2. **Staging** standardizes dates, station codes and timestamps. It filters historical data to observed arrivals with usable delays and no cancellation.
+3. **Intermediate** keeps the newest estimate per service date, trip, station and scheduled instant. A new delay changes the estimate for that call. Historical keys use service date, train, category, endpoints, stop order, station and scheduled time.
+4. **Marts** connect two fact tables to three shared dimensions. A fact is a measurable event. A dimension describes the station, line or service date. Use the named views for analysis.
+
+```mermaid
+erDiagram
+  DIM_STATION ||--o{ FACT_STOP_EVENTS : station
+  DIM_LINE ||--o{ FACT_STOP_EVENTS : line
+  DIM_DATE ||--o{ FACT_STOP_EVENTS : day
+  DIM_STATION ||--o{ FACT_OBSERVED_ARRIVALS : station
+  DIM_LINE ||--o{ FACT_OBSERVED_ARRIVALS : line
+  DIM_DATE ||--o{ FACT_OBSERVED_ARRIVALS : day
+```
+
+The `arrivals` view gives the last available estimate for each call in `fact_stop_events`. A later cancellation or disappearance can leave an older estimate. Check feed_time when measuring current conditions. An arrow in a live label indicates a fallback based on the reported stops. The timetable can include connecting coaches. The `observed_arrivals` view uses `fact_observed_arrivals` and historical origin–destination pairs. Some archive locations lack names in both sources and appear as Unknown. Avoid adding both populations together. They can overlap and use different line definitions.
+
+Try this SQL in a read-only DuckDB connection to data/radar.duckdb.
+
+```sql
+select station_name, line_name, count(*) as calls,
+       round(avg(delay_seconds)/60, 1) as average_minutes
+from arrivals
+group by station_name, line_name
+having count(*) >= 5
+order by average_minutes desc
+limit 10;
+```
+
+### How to check idempotency
+
+Verification saves a copy of the first build and reruns dbt over the populated database. It compares all seven outputs in both directions with `EXCEPT ALL`, which catches repeated rows and changed values. Separate builds can differ as new trains arrive. dbt also checks unique keys, missing values, references, coordinates, label placeholders, delay arithmetic and completeness. The offline test uses five recorded trains, matching SNCF timetable excerpts in tests/fixtures and a simulated correction. It expects 94 estimates to produce 47 calls with the correction preserved.
+
+The historical table starts empty until a daily file is collected or loaded manually. Full rebuilds scan accumulated history and will slow as it grows. The service retries failed builds after 30 seconds. Check warehouse logs separately from the ingestion health endpoint.
 
 ## Try it in PowerShell
 

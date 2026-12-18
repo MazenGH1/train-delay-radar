@@ -1,0 +1,85 @@
+version: 2
+models:
+  - name: dim_station
+    columns:
+      - name: station_key
+        data_tests:
+          - not_null
+          - unique
+  - name: dim_line
+    columns:
+      - name: line_key
+        data_tests:
+          - not_null
+          - unique
+  - name: dim_date
+    columns:
+      - name: service_date
+        data_tests:
+          - not_null
+          - unique
+  - name: fact_stop_events
+    columns:
+      - name: event_key
+        data_tests:
+          - not_null
+          - unique
+      - name: station_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_station')
+                field: station_key
+      - name: line_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_line')
+                field: line_key
+      - name: service_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: service_date
+  - name: fact_observed_arrivals
+    columns:
+      - name: event_key
+        data_tests:
+          - not_null
+          - unique
+      - name: station_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_station')
+                field: station_key
+      - name: line_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_line')
+                field: line_key
+      - name: service_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: service_date
+
+
+sources:
+  - name: feeds
+    schema: main
+    tables:
+      - name: raw_live
+      - name: raw_stops
+      - name: raw_trips
+      - name: raw_routes
+      - name: raw_history
