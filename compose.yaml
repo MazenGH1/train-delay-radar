@@ -1,0 +1,35 @@
+name: train-delay-radar
+services:
+  broker:
+    image: docker.redpanda.com/redpandadata/redpanda:v25.2.9
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=1G
+      - --kafka-addr=0.0.0.0:9092
+      - --advertise-kafka-addr=broker:9092
+      - --set
+      - redpanda.kafka_batch_max_bytes=16777216
+    volumes:
+      - broker-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -Eq 'Healthy:.*true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  radar:
+    build: .
+    restart: on-failure
+    depends_on:
+      broker:
+        condition: service_healthy
+    environment:
+      POLL_SECONDS: ${POLL_SECONDS:-120}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data
+volumes:
+  broker-data:

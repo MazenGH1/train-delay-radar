@@ -1,0 +1,63 @@
+# Train Delay Radar
+
+Milestone A collects SNCF train updates and computes rolling delay estimates. The warehouse, dashboard and model are future milestones.
+
+## Try it in PowerShell
+
+From this project folder, use the existing virtual environment. For a fresh checkout with Python 3.12, first run `py -3.12 -m venv .venv` and `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`.
+
+```powershell
+.\.venv\Scripts\python.exe -m radar replay
+(Get-Content data/demo/rolling.json -Raw | ConvertFrom-Json).windows | Select-Object -First 5 | Format-Table
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\ruff.exe check radar tests
+```
+
+Replay reads five real train updates offline. Expect 47 arrivals, 5 skipped entries and 0 errors. Repeat the command and check that only one file appears under data/demo/raw. The test broker is librdkafka's local simulator.
+
+For a single direct download, run the following while the Compose pipeline is stopped. These commands bypass the broker. The historical download is optional and can be tens of MB.
+
+```powershell
+.\.venv\Scripts\python.exe -m radar live
+.\.venv\Scripts\python.exe -m radar static
+.\.venv\Scripts\python.exe -m radar history --day 2026-12-16
+Get-ChildItem data/raw -Recurse -File
+(Get-Content data/rolling.json -Raw | ConvertFrom-Json).windows | Where-Object { $_.group -eq 'line' -and $_.minutes -eq 60 } | Sort-Object trains -Descending | Select-Object -First 10 | Format-Table
+```
+
+## Run continuously with Docker Desktop
+
+On Windows 11, open PowerShell as Administrator and run `wsl --install` if WSL is missing. Restart and finish any Linux setup prompts. Run `wsl --update` and `wsl --version` (WSL 2.1.5 or later). Install [Docker Desktop for Windows x86_64](https://docs.docker.com/desktop/setup/install/windows-install/) with the WSL 2 backend. Start Docker Desktop, use Linux containers and wait for the engine. Open a fresh PowerShell in this project.
+
+```powershell
+docker version
+docker compose version
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps
+docker compose logs --tail 30 radar
+Invoke-RestMethod http://localhost:8000/health
+docker compose exec broker rpk topic describe sncf.raw
+```
+
+Look for both Client and Server in Docker version output. Wait for the first poll before checking health. Run `docker compose down` to stop. The data folder and named broker volume persist. See [Microsoft WSL setup](https://learn.microsoft.com/en-us/windows/wsl/install) for installation help.
+
+## Follow one message
+
+1. A scheduler asks SNCF for one full snapshot every two minutes. The producer puts its original binary bytes in a named queue called sncf.raw. Set POLL_SECONDS in .env to slow polling. The minimum is 120 seconds.
+2. Redpanda holds the messages for a day. The consumer reads them in order. A broker lets collection continue during a short processing backlog. This local version runs both clients in one Python process, so a process outage pauses both.
+3. The consumer stores the original bytes inside a Parquet file under data/raw/live by UTC receipt date. A SHA-256 checksum gives identical bytes the same filename within a day. It acknowledges the message only after processing. If interrupted, the broker can deliver it again.
+4. The decoder reads Protobuf, the compact binary format SNCF uses. Invalid snapshots and bad records produce reports in data/invalid and, in broker mode, sncf.invalid. Reports reference the raw file by checksum and include up to 50 examples. A replay can repeat a report.
+5. SQLite holds temporary state in data/rolling.db. A service day, trip, station and scheduled arrival identify a call. A newer estimate replaces the previous one. The consumer writes data/rolling.json for the last 30 and 60 minutes relative to feed time.
+6. The health endpoint reports the latest batch. HTTP 503 indicates missing or stale feed time after three polling intervals (minimum six minutes). Counts are per snapshot. HTTP errors retry up to three times with backoff. Check logs for failed downloads.
+7. Timetables are checked daily using ETags. The previous day's historical CSV is requested at 14:15 Paris time. These batch files go directly to Parquet. Use the history command to fill gaps.
+
+## Reading the numbers
+
+Each group counts a train once using its latest qualifying arrival. Mean delay is signed seconds, so early trains reduce the mean. A late share of 0.25 means one in four trains exceeded 300 seconds. Windows exclude future arrivals. Skips include cancellations and stops missing an explicit arrival time or delay. These are recent SNCF estimates, not confirmed punctuality statistics. A cancellation or disappearance can leave a prior estimate in the window until it expires. Line IDs use the feed route or a provisional identifier extracted from SNCF trip IDs. Static joins and station normalization come later.
+
+## Data attribution
+
+[Horaires SNCF, SNCF Voyageurs](https://transport.data.gouv.fr/datasets/horaires-sncf) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and the portal's specific conditions. tests/fixtures/sncf.pb contains the first five entities of the December 18, 2026 Trip Updates feed, reserialized with its header. The sample and derived database are offered under ODbL 1.0.
+
+Retards des trains : [Train Nomade](https://trainnomade.fr/donnees/retards-trains/), d’après les données SNCF Voyageurs (ODbL 1.0). Historical files are downloaded locally and excluded from Git.
