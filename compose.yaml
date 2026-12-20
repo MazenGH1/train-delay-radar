@@ -57,5 +57,12 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+  trainer:
+    profiles: ["training"]
+    build:
+      context: .
+      dockerfile: Dockerfile.ml
+    volumes:
+      - ./data:/app/data
 volumes:
   broker-data:
