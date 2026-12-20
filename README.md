@@ -1,6 +1,6 @@
 # Train Delay Radar
 
-Train Delay Radar collects French train updates, archives the original feeds and builds a local DuckDB warehouse with dbt. The Streamlit dashboard reads that warehouse to display station delays, line rankings and pipeline freshness. Model predictions are planned for Milestone D.
+Train Delay Radar collects French train updates, archives the original feeds and builds a local DuckDB warehouse with dbt. The Streamlit dashboard reads that warehouse to display station delays, line rankings and pipeline freshness. A logistic regression estimates next-hour delay risk from station and timetable information.
 
 ## Live dashboard
 
@@ -13,7 +13,7 @@ Run `docker compose up --build -d` and open [Train Delay Radar](http://localhost
 - **Cards and map** use stops in the latest feed snapshot with estimated arrivals in the preceding 60 minutes. The train count uses distinct service days and trip IDs. Delay and late share are per stop. Early arrivals reduce the average. Select a marker for its name, average and stop count. Zoom with + and drag to pan.
 - **Today** includes available estimates for stops scheduled up to the snapshot time on the current Paris calendar day. The ranking groups by displayed line name, requires five stops and weights each stop equally. Multiple stops can belong to a single delayed train. The hourly chart groups by scheduled Paris hour. Missing hours can indicate gaps in collection.
 - **Freshness** is checked every minute. The app caches aggregates by warehouse file version and day. The ingestion and chart clocks can differ because downloads run every two minutes and warehouse builds about every ten. At default settings, warnings appear after six minutes without fresh feed data or fifteen minutes without fresh chart data. This panel monitors data age and batch counts, not broker connectivity.
-- **Interpretation** These are SNCF estimates, separate from recorded historical arrivals. Coverage depends on the feed. A line with a high delay for a few stops may not represent the whole service. No next-hour score is calculated yet.
+- **Interpretation** These are SNCF estimates, separate from recorded historical arrivals. Coverage depends on the feed. A line with a high delay for a few stops may not represent the whole service. The separate next-hour panel ranks upcoming stops by estimated risk of a delay over five minutes. Run `make train` after loading the historical dates. See the [model card](docs/MODEL_CARD.md) for reproduction, scores, leakage checks and coverage gaps.
 - **Checks** Run `make test` and `make lint` after building the images. For the dashboard alone run `docker compose exec dashboard python -m pytest -q -p no:cacheprovider dashboard/test_metrics.py`.
 
 Map outlines are a simplified mainland projection of [IGN Admin Express COG 2018 via Grégoire David](https://github.com/gregoiredavid/france-geojson), [Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). The local vector layer requires no tile server or key. Stations outside the map bounds or missing coordinates can still contribute to the cards.
@@ -35,8 +35,8 @@ The preview shows ten recent estimates with station names, route labels, Paris l
 | `make dbt` | Rebuild and test immediately |
 | `make preview` | Display sample rows and naming coverage |
 | `make verify` | Run dbt twice on frozen data and compare every mart |
-| `make test` | Run ingestion, warehouse and dashboard tests |
-| `make lint` | Check Python for all three application services |
+| `make test` | Run ingestion, warehouse, dashboard and model tests |
+| `make lint` | Check application and trainer Python |
 
 The equivalent verification command without Make is `docker compose run --rm --no-deps warehouse python -m warehouse verify`. It can run while the services are active. A file lock serializes publishers. Each build uses a private database and replaces the published file only after dbt succeeds. Reopen any long-lived read connection to see a new snapshot.
 

@@ -2,6 +2,8 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY dashboard/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && pip check && useradd --create-home radar
+COPY ml/__init__.py ml/score.py ml/
+ENV PYTHONPATH=/app
 COPY dashboard dashboard
 RUN chmod 644 dashboard/*.py
 USER radar

@@ -6,6 +6,7 @@ from html import escape
 from pathlib import Path
 
 from metrics import PARIS
+from risk import panel
 
 HERE = Path(__file__).parent
 REGIONS = (HERE / "regions.txt").read_text().strip()
@@ -145,7 +146,7 @@ def page(data: dict, state: dict, label: str, now: datetime) -> str:
     <div class="hourly">{hourly(data["hours"])}</div></div>
     <div class="card"><div class="title">Pipeline health {badge}</div><div class="muted">Latest ingestion batch · Paris time</div>
     <div class="health">{health}</div></div></div>
-    <div class="card risk"><div><div class="title">Next hour · Predicted risk</div><div class="muted">No model is running yet. Delay probabilities will appear here after evaluation.</div></div><span class="tag">Milestone D · Planned</span></div>
+    {panel(data["future"], now, label)}
     <footer>Charts refresh after each warehouse build (about 10 min). Health checked every minute. Signed delays include early arrivals.<br>
     <a href="https://transport.data.gouv.fr/datasets/horaires-sncf">SNCF Voyageurs · ODbL</a> · Boundaries © IGN 2018 via <a href="https://github.com/gregoiredavid/france-geojson">France GeoJSON</a> · Licence Ouverte</footer></div>
     <script>{(HERE / "map.js").read_text()}</script>"""

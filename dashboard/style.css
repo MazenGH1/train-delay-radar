@@ -86,3 +86,8 @@ header[data-testid="stHeader"],[data-testid="stToolbar"]{display:none!important}
  #radar .kpi{padding:10px}
  #radar .row{padding:2px 0}
 }
+#radar .prediction{display:grid;grid-template-columns:48px 1fr 54px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #e8eef3}
+#radar .prediction strong,#radar .factor b{color:#006e62;text-align:right}
+#radar .factor{margin:23px 0;font-weight:600}
+#radar .factor b{float:right}
+#radar .factor .track{height:10px}

@@ -40,7 +40,16 @@ def metrics(path: Path, day: str) -> dict:
           having count(*)>=5 order by 2 desc,3 desc,1 limit 10""").fetchall()
         hours = db.execute("""select hour(local_time),avg(delay_seconds)/60,count(*)
             from today group by 1 order by 1""").fetchall()
+        # Use the snapshot only to identify upcoming calls. The model never
+        # receives delay estimates, actual arrivals or downstream information.
+        future = db.execute(
+            """select epoch(scheduled_arrival),station_key,station_name,line_name
+            from calls where feed_time=? and scheduled_arrival>?
+            and scheduled_arrival<=? + interval 2 hour""",
+            [stamp, stamp, stamp],
+        ).fetchall()
         return {
+            "future": future,
             "stamp": stamp.astimezone(PARIS),
             "kpi": kpi,
             "stations": stations,
