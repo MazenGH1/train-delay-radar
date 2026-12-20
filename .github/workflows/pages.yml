@@ -1,0 +1,47 @@
+name: Pages snapshot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare output directory for the non-root container
+        run: install -d -m 0777 data/site
+      - name: Fetch SNCF feeds, build and test DuckDB, generate HTML
+        run: make snapshot
+      - name: Verify the publish directory
+        run: |
+          test -s data/site/snapshot.json
+          test -s data/site/index.html
+          grep -q 'Periodic snapshot' data/site/index.html
+          grep -q 'Exploratory estimate' data/site/index.html
+          test "$(find data/site -type f | wc -l)" -eq 2
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: data/site
+  deploy:
+    needs: snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish snapshot
+        id: deployment
+        uses: actions/deploy-pages@v4
