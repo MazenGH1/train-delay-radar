@@ -1,0 +1,23 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check history for secrets and large files
+        run: make history
+      - name: Audit pinned dependencies
+        run: make audit
+      - name: Build test images
+        run: docker compose --profile training build
+      - name: Ruff
+        run: make lint
+      - name: Pytest and dbt build on recorded SNCF fixture
+        run: make test
