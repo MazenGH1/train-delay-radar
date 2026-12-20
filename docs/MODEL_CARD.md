@@ -36,7 +36,7 @@ Ranking improved and average squared probability error fell about 7.2% relative 
 
 ## Reproduction
 
-On this PC run `make train`. It builds the isolated trainer, fits the model, evaluates it and publishes JSON coefficients to data/models/current.json only after successful scoring. The versioned JSON and metric report remain in data/models, outside Git. The version uses the training cutoff and a fingerprint of the parameters. The standard-library scorer is checked against scikit-learn over the training combinations. See [the recorded report](model-metrics.json) for exact values and daily counts.
+After the archive backfill, run `make train`. It builds the isolated trainer, fits the model, evaluates it and publishes JSON coefficients to data/models/current.json only after successful scoring. The versioned JSON and metric report remain in data/models, outside Git. The version uses the training cutoff and a fingerprint of the parameters. The standard-library scorer is checked against scikit-learn over the training combinations. See [the recorded report](model-metrics.json) for exact values and daily counts.
 
 For an empty local installation first collect the reference timetable and a live snapshot, then load the fixed archive dates. This downloads several hundred MB. The ingestion command skips already archived dates. Check every date against the report before comparing runs.
 

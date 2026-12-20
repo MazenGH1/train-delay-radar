@@ -4,7 +4,7 @@
 
 Train Delay Radar turns repeated SNCF updates into a map of station delays, a ranking of affected lines and an exploratory estimate of the chance that an upcoming train arrives over five minutes late. The local pipeline archives the original messages, keeps one current estimate per scheduled stop and checks the warehouse before publishing it. A separate historical dataset supplies observed arrivals for model evaluation.
 
-**[Explore the public snapshot](https://mazengh1.github.io/train-delay-radar/)** · [Design decisions](DESIGN_DECISIONS.md) · [Model card](docs/MODEL_CARD.md) · [Interview guide](INTERVIEW_PREP.md) · [Glossary](docs/GLOSSARY.md)
+**[Explore the public snapshot](https://mazengh1.github.io/train-delay-radar/)** · [Design decisions](DESIGN_DECISIONS.md) · [Model card](docs/MODEL_CARD.md) · [Interview guide](INTERVIEW_PREP.md) · [Glossary](docs/GLOSSARY.md) · [Release evidence and file list](docs/FINAL_REPORT.md)
 
 ![Desktop dashboard with a station map, delayed lines, hourly averages and pipeline health](docs/screenshots/desktop.png)
 
