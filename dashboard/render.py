@@ -1,7 +1,7 @@
 """Render escaped labels. The only script is the bundled map controller."""
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
 
@@ -88,7 +88,9 @@ def hourly(rows: list) -> str:
     )
 
 
-def page(data: dict, state: dict, label: str, now: datetime) -> str:
+def page(
+    data: dict, state: dict, label: str, now: datetime, *, static: bool = False
+) -> str:
     trains, avg, late, stations = data["kpi"]
     cards = ""
     values = [
@@ -112,6 +114,24 @@ def page(data: dict, state: dict, label: str, now: datetime) -> str:
         else "—"
     )
     badge = f'<span class="badge {"" if label == "Live" else "warn"}"><span class="dot"></span>{label}</span>'
+    banner = ""
+    period = "Today"
+    source_label = "Live estimates"
+    freshness = "Charts refresh after each warehouse build (about 10 min). Health checked every minute."
+    risk = panel(
+        data["future"],
+        now,
+        label,
+        Path("demo/model.json") if static else Path("data/models/current.json"),
+    )
+    if static:
+        period = "Today · sample"
+        source_label = "Snapshot estimates"
+        badge = '<span class="badge">Snapshot</span>'
+        banner = f"""<div class="snapshot"><b>Periodic snapshot · Generated {now:%d %b %Y, %H:%M %Z} ({now.astimezone(UTC):%H:%M UTC})</b><br>
+        Scheduled every six hours. One SNCF feed sample, not continuous coverage.
+        Next-hour estimates refer to the hour after generation.</div>"""
+        freshness = '<a download href="snapshot.json">Download snapshot data (ODbL 1.0)</a> · <a href="https://github.com/MazenGH1/train-delay-radar">Source and methods</a>'
     health = "".join(
         f"<div><small>{k}</small><b>{v}</b></div>"
         for k, v in [
@@ -133,22 +153,22 @@ def page(data: dict, state: dict, label: str, now: datetime) -> str:
     <svg class="logo" viewBox="0 0 32 32" stroke="currentColor" fill="none" stroke-width="2"><circle cx="16" cy="16" r="13"/><circle cx="16" cy="16" r="7" opacity=".6"/><path d="M16 16L26 6"/><circle cx="16" cy="16" r="2" fill="currentColor"/><circle cx="8" cy="20" r="2" fill="currentColor"/></svg>
     Train Delay Radar <span class="country">FRANCE</span></div>
     <div class="flex"><span class="clock muted">{now:%d %b %Y} · Paris time</span>{badge}</div></div>
-    <div class="notice"><span><b>Live estimates</b> · SNCF forecasts are separate from observed arrivals. Cards and map cover the hour ending {stamp:%d %b, %H:%M} Paris time.</span></div>
+    {banner}<div class="notice"><span><b>{source_label}</b> · SNCF forecasts are separate from observed arrivals. Cards and map cover the hour ending {stamp:%d %b, %H:%M} Paris time.</span></div>
     <div class="grid kpis">{cards}</div>
     <div class="grid"><div class="card"><div class="title">Station map <span class="tag">Last 60 min</span></div>
     <div class="muted">Average delay by station · Mainland France and nearby stops</div>
     {station_map(data["stations"])}<div class="legend">{legend}</div></div>
-    <div class="card"><div class="title">Most delayed lines <span class="tag">Today</span></div>
+    <div class="card"><div class="title">Most delayed lines <span class="tag">{period}</span></div>
     <div class="muted">Top 10 by average delay · Minimum 5 stops per line</div>
     <div class="rank">{ranking(data["lines"])}</div></div></div>
-    <div class="grid"><div class="card"><div class="title">Delay by hour <span class="tag">Today</span></div>
+    <div class="grid"><div class="card"><div class="title">Delay by hour <span class="tag">{period}</span></div>
     <div class="muted">Mean delay in minutes · Blue shows minutes early</div>
     <div class="hourly">{hourly(data["hours"])}</div></div>
     <div class="card"><div class="title">Pipeline health {badge}</div><div class="muted">Latest ingestion batch · Paris time</div>
     <div class="health">{health}</div></div></div>
-    {panel(data["future"], now, label)}
-    <footer>Charts refresh after each warehouse build (about 10 min). Health checked every minute. Signed delays include early arrivals.<br>
-    <a href="https://transport.data.gouv.fr/datasets/horaires-sncf">SNCF Voyageurs · ODbL</a> · Boundaries © IGN 2018 via <a href="https://github.com/gregoiredavid/france-geojson">France GeoJSON</a> · Licence Ouverte</footer></div>
+    {risk}
+    <footer>{freshness} Signed delays include early arrivals.<br>
+    <a href="https://transport.data.gouv.fr/datasets/horaires-sncf">SNCF Voyageurs</a> · Retards des trains : <a href="https://trainnomade.fr/donnees/retards-trains/">Train Nomade</a>, d'après le temps réel SNCF Voyageurs · Rail data under <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="https://github.com/MazenGH1/train-delay-radar/blob/main/DATA_LICENSE.md">Data notices</a> · Boundaries © IGN 2018 via <a href="https://github.com/gregoiredavid/france-geojson">France GeoJSON</a> · Licence Ouverte</footer></div>
     <script>{(HERE / "map.js").read_text()}</script>"""
     # Streamlit strips inline SVG tags. Pass drawings as escaped XML to the
     # local renderer. Feed text is already escaped inside the XML attributes.

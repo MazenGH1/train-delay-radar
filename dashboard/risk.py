@@ -48,7 +48,7 @@ def panel(
         v = float(values[key])
         width = 100 * v / max(max(values.values()), 0.001)
         chart += f'<div class="factor">{label} <b>{v:.3f}</b><div class="track"><div class="bar" style="width:{width:.2f}%;background:#008575"></div></div></div>'
-    return f"""<div class="grid"><div class="card"><div class="title">Next hour · Risk estimates <span class="tag">Model</span></div>
+    return f"""<div class="grid"><div class="card"><div class="title">Next hour · Risk estimates <span class="tag">Exploratory estimate</span></div>
     <div class="muted">Chance of arriving more than 5 min late · Highest of {len(scores):,} upcoming stops · Paris time</div>
     {items or message}
     <small>Based on past patterns. Current disruptions are excluded.</small></div>

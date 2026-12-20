@@ -9,5 +9,10 @@ COPY radar radar
 COPY tests/fixtures tests/fixtures
 COPY --chown=radar:radar warehouse warehouse
 RUN chmod 644 radar/*.py warehouse/*.py
+COPY demo demo
+COPY dashboard dashboard
+COPY ml/__init__.py ml/score.py ml/
+ENV PYTHONPATH=/app:/app/dashboard
+RUN chmod 644 demo/*.py
 USER radar
 CMD ["python", "-m", "warehouse", "serve"]
