@@ -28,7 +28,7 @@ services:
     environment:
       POLL_SECONDS: ${POLL_SECONDS:-120}
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${HEALTH_PORT:-8000}:8000"
     volumes:
       - ./data:/app/data
   warehouse:
@@ -47,7 +47,7 @@ services:
     environment:
       POLL_SECONDS: ${POLL_SECONDS:-120}
     ports:
-      - "127.0.0.1:8501:8501"
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
     volumes:
       - ./data:/app/data:ro
     depends_on:
